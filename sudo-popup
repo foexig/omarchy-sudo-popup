@@ -1,0 +1,40 @@
+#!/bin/bash
+# sudo-popup <command...> — runs a command with sudo in a small floating window,
+# so scripts and AI agents can ask you for root without you copy-pasting anything.
+# Blocks until the window closes. Exit code = the command's exit code.
+set -u
+[ $# -eq 0 ] && { echo "usage: sudo-popup <command...>" >&2; exit 2; }
+
+state="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/sudo-popup"
+mkdir -p -m 700 "$state"
+status="$state/status.$$"
+pending="$state/pending.$$"
+trap 'rm -f "$status" "$pending"' EXIT
+
+printf '%s\n' "$*" > "$pending"
+printf '%s  %s\n' "$(date '+%F %T')" "$*" >> "$state/history"
+tail -n 20 "$state/history" > "$state/history.tmp" && mv "$state/history.tmp" "$state/history"
+
+reason="${SUDO_POPUP_REASON:-🔑 Something wants to be root. Probably your AI. Again:}"
+
+# TUI.float makes Omarchy float the window out of the box.
+foot --app-id="${SUDO_POPUP_APP_ID:-TUI.float}" --title="sudo-popup: $* [$$]" \
+  bash -c 'out=$1 reason=$2; shift 2
+printf "%s\n\n  %s\n\n" "$reason" "$*"
+sudo -- "$@"; echo $? > "$out"' sudo-popup "$status" "$reason" "$@" &
+foot_pid=$!
+
+# Shrink the floating window to a small dialog (Omarchy's default float is 875x600).
+for _ in $(seq 20); do
+  addr=$(hyprctl clients -j 2>/dev/null | jq -r --arg t "[$$]" '.[] | select(.title | endswith($t)) | .address' | head -n1)
+  if [ -n "$addr" ]; then
+    hyprctl dispatch "hl.dsp.window.resize({ window = \"address:$addr\", x = 640, y = 220 })" >/dev/null 2>&1
+    hyprctl dispatch "hl.dsp.window.center({ window = \"address:$addr\" })" >/dev/null 2>&1
+    break
+  fi
+  sleep 0.1
+done
+wait "$foot_pid"
+
+rc=$(cat "$status" 2>/dev/null)
+exit "${rc:-1}"

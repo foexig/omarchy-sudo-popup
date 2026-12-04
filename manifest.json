@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "fabio.sudopopup",
+  "name": "sudo-popup",
+  "version": "1.0.0",
+  "author": "fabio",
+  "description": "Lets scripts and AI agents ask for your sudo password in a small floating window instead of making you copy-paste commands. Bar icon lights up while root is waiting for you.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "sudo-popup",
+    "description": "Lights up while a sudo request waits for your password. Click to jump to it.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "aliases": [
+      "sudo",
+      "root",
+      "password"
+    ]
+  },
+  "license": "MIT"
+}
