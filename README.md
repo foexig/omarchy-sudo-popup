@@ -25,7 +25,7 @@ sudo-popup pacman -S --needed btop
 ```
 
 A small floating window pops up, tells you **exactly** which command wants root,
-you type your password, hit Enter, and it is gone. The caller waits and gets the
+asks `Run this as root? [y/N]`, then sudo asks for your password, and it is gone. The caller waits and gets the
 command's real exit code back. No copy-paste. No "did you run it yet?".
 
 Works for anything that can run a shell command: Claude Code, other agents,
@@ -34,6 +34,8 @@ install scripts, your own cron-ish hacks.
 ## Features
 
 - **Floating password window** that says what is about to run as root, before you type anything.
+  Every argument is shell-quoted, so spaces and sneaky escape codes are shown as plain text.
+- **Always asks y/N first**, even when sudo would not ask for a password (cached ticket, NOPASSWD rules).
 - **Blocks until you are done**, then returns the command's exit code (closing the window = `1`).
   The command's output shows up in the popup, not in the caller.
 - **Bar icon**: a dim shield normally, a lit-up key when root is waiting for you.
@@ -72,12 +74,12 @@ When a command needs sudo, run it as `sudo-popup <command>` instead of asking me
 to run it. I type the password in the popup. Use a long tool timeout (~5 min).
 ```
 
-## Options
+## Good to know
 
-| Environment variable | Default | What it does |
-|---|---|---|
-| `SUDO_POPUP_REASON` | `🔑 Something wants to be root. Probably your AI. Again:` | First line shown in the window |
-| `SUDO_POPUP_APP_ID` | `TUI.float` | Window class (Omarchy floats `TUI.float` by default) |
+- The command runs with a clean environment and `PATH=/usr/bin:/bin`. For anything
+  outside that, pass an absolute path: `sudo-popup /opt/thing/bin/tool --flag`.
+- Pipes and redirects are not shell syntax here. Wrap them yourself:
+  `sudo-popup bash -c 'echo hi > /etc/motd'`.
 
 ## Update
 
@@ -98,10 +100,12 @@ The plugin keeps a short request history (last 20 commands, no passwords) in
 ## Security notes
 
 - Your password goes straight into `sudo` in a terminal. The plugin never sees or stores it.
-- The popup shows the full command **before** you type. Read it. If your AI wants to run
-  `rm -rf /`, this is the moment you find out.
+- The popup shows the full command **before** anything runs and waits for your `y`. Read it.
+  If your AI wants to run `rm -rf /`, this is the moment you find out.
+- Tools (`foot`, `sudo`, `hyprctl`, `jq`, `bash`) are called by absolute path, never from the caller's `PATH`.
 - Like every Omarchy plugin, the bar widget runs unsandboxed inside `omarchy-shell`. It only
-  reads files from `$XDG_RUNTIME_DIR/sudo-popup/` and focuses the popup window.
+  reads files from `$XDG_RUNTIME_DIR/sudo-popup/` and focuses the popup window by the exact
+  window address the script found via its process ID (never by window title).
 
 ## License
 

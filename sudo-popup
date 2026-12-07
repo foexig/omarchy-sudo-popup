@@ -3,33 +3,49 @@
 # so scripts and AI agents can ask you for root without you copy-pasting anything.
 # Blocks until the window closes. Exit code = the command's exit code.
 set -u
+# Never resolve tools from the caller's environment.
+export PATH=/usr/bin:/bin
 [ $# -eq 0 ] && { echo "usage: sudo-popup <command...>" >&2; exit 2; }
 
 state="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/sudo-popup"
 mkdir -p -m 700 "$state"
 status="$state/status.$$"
 pending="$state/pending.$$"
-trap 'rm -f "$status" "$pending"' EXIT
+addrfile="$state/addr.$$"
+trap 'rm -f "$status" "$pending" "$addrfile"' EXIT
 
-printf '%s\n' "$*" > "$pending"
-printf '%s  %s\n' "$(date '+%F %T')" "$*" >> "$state/history"
+# Shell-quoted, one word per argument: keeps argument boundaries visible and
+# turns control characters into $'\e...' so the caller can't paint the window.
+shown=$(printf '%q ' "$@")
+shown=${shown% }
+
+printf '%s\n' "$shown" > "$pending"
+printf '%s  %s\n' "$(date '+%F %T')" "$shown" >> "$state/history"
 tail -n 20 "$state/history" > "$state/history.tmp" && mv "$state/history.tmp" "$state/history"
 
-reason="${SUDO_POPUP_REASON:-🔑 Something wants to be root. Probably your AI. Again:}"
-
-# TUI.float makes Omarchy float the window out of the box.
-foot --app-id="${SUDO_POPUP_APP_ID:-TUI.float}" --title="sudo-popup: $* [$$]" \
-  bash -c 'out=$1 reason=$2; shift 2
-printf "%s\n\n  %s\n\n" "$reason" "$*"
-sudo -- "$@"; echo $? > "$out"' sudo-popup "$status" "$reason" "$@" &
+# TUI.float makes Omarchy float the window out of the box. Clean environment,
+# fixed PATH, and an explicit y/N before sudo, even when sudo would not prompt.
+/usr/bin/env -i \
+  HOME="$HOME" USER="$USER" LANG="${LANG:-C.UTF-8}" PATH=/usr/bin:/bin \
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  /usr/bin/foot --app-id=TUI.float --title="sudo-popup: ${shown:0:80}" \
+  /usr/bin/bash -c 'out=$1 shown=$2; shift 2
+printf "🔑 Something wants to be root. Probably your AI. Again:\n\n  %s\n\n" "$shown"
+read -r -p "Run this as root? [y/N] " answer
+case $answer in
+  [yY]*) /usr/bin/sudo -- "$@"; echo $? > "$out" ;;
+  *) echo 1 > "$out" ;;
+esac' sudo-popup "$status" "$shown" "$@" &
 foot_pid=$!
 
-# Shrink the floating window to a small dialog (Omarchy's default float is 875x600).
-for _ in $(seq 20); do
-  addr=$(hyprctl clients -j 2>/dev/null | jq -r --arg t "[$$]" '.[] | select(.title | endswith($t)) | .address' | head -n1)
-  if [ -n "$addr" ]; then
-    hyprctl dispatch "hl.dsp.window.resize({ window = \"address:$addr\", x = 640, y = 220 })" >/dev/null 2>&1
-    hyprctl dispatch "hl.dsp.window.center({ window = \"address:$addr\" })" >/dev/null 2>&1
+# Find our window by PID (never by title), remember it for the bar widget and
+# shrink it to a small dialog (Omarchy's default float is 875x600).
+for _ in $(seq 30); do
+  addr=$(/usr/bin/hyprctl clients -j 2>/dev/null | /usr/bin/jq -r --argjson p "$foot_pid" '.[] | select(.pid == $p) | .address' | head -n1)
+  if [[ $addr =~ ^0x[0-9a-f]+$ ]]; then
+    printf '%s\n' "$addr" > "$addrfile"
+    /usr/bin/hyprctl dispatch "hl.dsp.window.resize({ window = \"address:$addr\", x = 640, y = 240 })" >/dev/null 2>&1
+    /usr/bin/hyprctl dispatch "hl.dsp.window.center({ window = \"address:$addr\" })" >/dev/null 2>&1
     break
   fi
   sleep 0.1

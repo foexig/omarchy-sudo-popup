@@ -32,11 +32,14 @@ BarWidget {
     }
   }
 
+  // Focus only the exact window address sudo-popup found by PID, never a title match.
   Process {
     id: focusProc
     command: ["sh", "-c",
-      "a=$(hyprctl clients -j | jq -r '.[] | select(.title | startswith(\"sudo-popup:\")) | .address' | head -n1); " +
-      "[ -n \"$a\" ] && { hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$a\\\" })\" || hyprctl dispatch focuswindow \"address:$a\"; }"]
+      "a=$(head -n1 \"$(ls -t \"$1\"/addr.* 2>/dev/null | head -n1)\" 2>/dev/null); " +
+      "case $a in 0x*[!0-9a-f]*|0x|'') exit 1 ;; 0x*) ;; *) exit 1 ;; esac; " +
+      "hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$a\\\" })\" || hyprctl dispatch focuswindow \"address:$a\"",
+      "sh", root.stateDir]
   }
 
   Timer {
