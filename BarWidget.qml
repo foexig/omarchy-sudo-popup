@@ -61,7 +61,7 @@ BarWidget {
     active: root.pending.length > 0
     dimmed: root.pending.length === 0
     tooltipText: root.pending.length > 0
-      ? "Root is waiting for your password:\n  " + root.pending.join("\n  ") + "\nClick to jump there."
+      ? "Root is waiting for you (since " + root.pending.join(", ") + ").\nClick to jump there."
       : (root.history.length > 0
           ? "No sudo requests waiting. Recent:\n" + root.history.join("\n")
           : "No sudo requests yet. Your machine is behaving.")

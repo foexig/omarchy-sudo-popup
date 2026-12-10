@@ -19,16 +19,16 @@ trap 'rm -f "$status" "$pending" "$addrfile"' EXIT
 shown=$(printf '%q ' "$@")
 shown=${shown% }
 
-printf '%s\n' "$shown" > "$pending"
-printf '%s  %s\n' "$(date '+%F %T')" "$shown" >> "$state/history"
-tail -n 20 "$state/history" > "$state/history.tmp" && mv "$state/history.tmp" "$state/history"
+# Only metadata leaves this script: arguments can hold secrets, so the command
+# is shown inside the confirmation window and nowhere else.
+date '+%T' > "$pending"
 
 # TUI.float makes Omarchy float the window out of the box. Clean environment,
 # fixed PATH, and an explicit y/N before sudo, even when sudo would not prompt.
 /usr/bin/env -i \
   HOME="$HOME" USER="$USER" LANG="${LANG:-C.UTF-8}" PATH=/usr/bin:/bin \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
-  /usr/bin/foot --app-id=TUI.float --title="sudo-popup: ${shown:0:80}" \
+  /usr/bin/foot --app-id=TUI.float --title="sudo-popup" \
   /usr/bin/bash -c 'out=$1 shown=$2; shift 2
 printf "🔑 Something wants to be root. Probably your AI. Again:\n\n  %s\n\n" "$shown"
 read -r -p "Run this as root? [y/N] " answer
@@ -53,4 +53,11 @@ done
 wait "$foot_pid"
 
 rc=$(cat "$status" 2>/dev/null)
+case ${rc:-} in
+  0) outcome="ran, ok" ;;
+  "") outcome="window closed" ;;
+  *) outcome="declined or failed (exit $rc)" ;;
+esac
+printf '%s  %s\n' "$(date '+%F %T')" "$outcome" >> "$state/history"
+tail -n 20 "$state/history" > "$state/history.tmp" && mv "$state/history.tmp" "$state/history"
 exit "${rc:-1}"

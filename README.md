@@ -39,7 +39,7 @@ install scripts, your own cron-ish hacks.
 - **Blocks until you are done**, then returns the command's exit code (closing the window = `1`).
   The command's output shows up in the popup, not in the caller.
 - **Bar icon**: a dim shield normally, a lit-up key when root is waiting for you.
-  Hover to see the command, click to jump to the window. Hover when idle to see the last 3 requests.
+  Click to jump to the window. Hover when idle to see when the last 3 requests happened and how they ended.
 - **Uses real `sudo`**: your `sudoers` rules, your timeouts, your audit log. Nothing is cached, stored or bypassed.
 - **No passwordless sudo.** That is the whole point. You stay the bouncer.
 
@@ -94,7 +94,8 @@ omarchy plugin remove fabio.sudopopup
 rm -f ~/.local/bin/sudo-popup
 ```
 
-The plugin keeps a short request history (last 20 commands, no passwords) in
+The plugin keeps a short request history (time and outcome of the last 20 requests, never
+the command itself, since arguments can contain secrets) in
 `$XDG_RUNTIME_DIR/sudo-popup/`, which lives in RAM and disappears on logout.
 
 ## Security notes
